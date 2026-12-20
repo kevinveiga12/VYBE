@@ -10,8 +10,33 @@ import adminRoutes from './routes/admin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
+app.disable('x-powered-by');
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
+
+// Cabeçalhos de segurança básicos (sem dependência externa)
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(), microphone=()');
+  next();
+});
+
+// Rate limit simples em memória para rotas sensíveis de autenticação
+const authHits = new Map();
+const RATE_LIMITED_AUTH = ['/login', '/forgot-password', '/reset-password', '/phone/request', '/phone/verify', '/google'];
+app.use('/api/auth', (req, res, next) => {
+  if (req.method !== 'POST' || !RATE_LIMITED_AUTH.includes(req.path)) return next();
+  const key = `${req.ip}:${req.path}`;
+  const now = Date.now();
+  const entry = authHits.get(key) || { count: 0, reset: now + 60_000 };
+  if (now > entry.reset) { entry.count = 0; entry.reset = now + 60_000; }
+  entry.count += 1;
+  authHits.set(key, entry);
+  if (entry.count > 30) return res.status(429).json({ error: 'Muitas tentativas. Aguarde um minuto.' });
+  next();
+});
 
 app.get('/api/health', (req, res) => res.json({ ok: true, service: 'vybe', version: '1.0.0' }));
 

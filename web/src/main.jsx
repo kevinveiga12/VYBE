@@ -236,6 +236,38 @@ function ChatView({ user, other, onBack, toast }) {
   );
 }
 
+// ---------------- Stories ----------------
+function Stories({ toast }) {
+  const [stories, setStories] = useState([]);
+  const [caption, setCaption] = useState('');
+  const load = () => api('/stories').then(d => setStories(d.stories)).catch(e => toast(e.message));
+  useEffect(() => { load(); }, []);
+  const create = async (e) => {
+    e.preventDefault();
+    if (!caption.trim()) return;
+    try { await api('/stories', { method: 'POST', body: { caption } }); setCaption(''); load(); toast('Story publicado (24h)'); }
+    catch (err) { toast(err.message); }
+  };
+  return (
+    <div className="card">
+      <div className="section-title" style={{ marginTop: 0 }}>Stories</div>
+      <div className="stories-row">
+        {stories.map(s => (
+          <button key={s.id} className="story-pill" onClick={async () => { await api(`/stories/${s.id}/view`, { method: 'POST' }); toast('Story visualizado'); }}>
+            <Avatar user={{ displayName: s.display_name, avatarUrl: s.avatar_url }} size="sm" />
+            <span>{(s.caption || 'Story').slice(0, 18)}</span>
+          </button>
+        ))}
+        {!stories.length && <span className="muted">Nenhum story ativo.</span>}
+      </div>
+      <form className="row" style={{ marginTop: 10 }} onSubmit={create}>
+        <input className="grow" value={caption} onChange={e => setCaption(e.target.value)} placeholder="Novo story (24h)…" />
+        <button className="btn small">Publicar</button>
+      </form>
+    </div>
+  );
+}
+
 // ---------------- Feed ----------------
 function Feed({ user, toast }) {
   const [posts, setPosts] = useState([]);
@@ -250,6 +282,7 @@ function Feed({ user, toast }) {
   };
   return (
     <div>
+      <Stories toast={toast} />
       <form className="card" onSubmit={publish}>
         <div className="field" style={{ marginBottom: 8 }}>
           <textarea rows={2} placeholder="O que está acontecendo?" value={body} onChange={e => setBody(e.target.value)} />
@@ -356,7 +389,61 @@ function Profile({ user, setUser, toast, onLogout }) {
         <div className="field"><label>Interesses (separados por vírgula)</label><input value={form.interests} onChange={e => setForm({ ...form, interests: e.target.value })} /></div>
         <button className="btn">Salvar</button>
       </form>
+      <PremiumCard user={user} toast={toast} />
+      <PrivacyCard toast={toast} onLogout={onLogout} />
       <button className="btn secondary" style={{ marginTop: 12 }} onClick={onLogout}>Sair</button>
+    </div>
+  );
+}
+
+function PremiumCard({ user, toast }) {
+  const [plans, setPlans] = useState(null);
+  useEffect(() => { api('/plans').then(d => setPlans(d)).catch(e => toast(e.message)); }, []);
+  if (!plans) return null;
+  const subscribe = async () => {
+    try { await api('/subscriptions', { method: 'POST', body: { plan: 'premium' } }); toast('Assinatura registrada'); }
+    catch (e) { toast(e.message); }
+  };
+  return (
+    <div className="card">
+      <div className="section-title" style={{ marginTop: 0 }}>Plano</div>
+      <div className="muted" style={{ marginBottom: 8 }}>Atual: <strong>{plans.current === 'premium' ? 'Premium' : 'Gratuito'}</strong></div>
+      {user.environment === 'teen' ? (
+        <div className="muted">O ambiente Teen não possui plano pago.</div>
+      ) : (
+        <>
+          <div className="chips">{plans.plans.premium.features.map((f, i) => <span className="chip" key={i}>{f}</span>)}</div>
+          {plans.current !== 'premium' && <button className="btn small" style={{ marginTop: 10 }} onClick={subscribe}>Assinar Premium</button>}
+        </>
+      )}
+    </div>
+  );
+}
+
+function PrivacyCard({ toast, onLogout }) {
+  const [password, setPassword] = useState('');
+  const exportData = async () => {
+    try {
+      const d = await api('/privacy/export');
+      const blob = new Blob([JSON.stringify(d.data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'vybe-meus-dados.json'; a.click();
+      URL.revokeObjectURL(url);
+      toast('Dados exportados');
+    } catch (e) { toast(e.message); }
+  };
+  const deleteAccount = async () => {
+    if (!window.confirm('Excluir sua conta e todos os seus dados? Esta ação é irreversível.')) return;
+    try { await api('/me', { method: 'DELETE', body: { password } }); toast('Conta excluída'); onLogout(); }
+    catch (e) { toast(e.message); }
+  };
+  return (
+    <div className="card">
+      <div className="section-title" style={{ marginTop: 0 }}>Privacidade (LGPD)</div>
+      <button className="btn ghost small" onClick={exportData}>Exportar meus dados</button>
+      <div className="field" style={{ marginTop: 10 }}><label>Senha para excluir a conta</label><input type="password" value={password} onChange={e => setPassword(e.target.value)} /></div>
+      <button className="btn secondary small" onClick={deleteAccount}>Excluir minha conta</button>
     </div>
   );
 }

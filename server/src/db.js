@@ -203,7 +203,25 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   ends_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS stories (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  environment TEXT NOT NULL CHECK (environment IN ('teen','adult')),
+  media_url TEXT DEFAULT '',
+  caption TEXT DEFAULT '',
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS story_views (
+  story_id INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+  viewer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  viewed_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (story_id, viewer_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_users_env ON users(environment, status);
+CREATE INDEX IF NOT EXISTS idx_stories_env ON stories(environment, expires_at);
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_posts_env ON posts(environment, created_at);
 `);

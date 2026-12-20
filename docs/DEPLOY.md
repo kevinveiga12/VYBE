@@ -1,0 +1,28 @@
+# VYBE — Deploy do backend
+
+## Requisitos
+- Node.js 20+
+- Volume persistente para o SQLite (`VYBE_DB_PATH`, ex.: `/data/vybe.db`)
+
+## Variáveis de ambiente (próprias do VYBE — nunca compartilhar com o MovieFlix)
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `PORT` | não | Porta HTTP (padrão 3000) |
+| `NODE_ENV` | sim | `production` |
+| `VYBE_DB_PATH` | sim | Caminho do banco SQLite próprio |
+| `VYBE_JWT_SECRET` | sim | Segredo forte (64+ caracteres) |
+| `VYBE_ADMIN_EMAIL` | sim | `veigakevin71@gmail.com` |
+| `VYBE_ADMIN_BOOTSTRAP_TOKEN` | sim | Token único para promover o admin |
+| `GOOGLE_CLIENT_ID` | opcional | Login Google |
+| `SMS_PROVIDER_URL` | opcional | Envio real de SMS |
+| `PAYMENT_PROVIDER_KEY` | opcional | Pagamento Premium |
+
+## Passos
+1. `cd server && npm ci --omit=dev`
+2. `cd web && npm ci && npm run build` (gera `web/dist`, servido pelo Express)
+3. `NODE_ENV=production node server/src/server.js`
+4. Verificar `GET /api/health` → `{"ok":true,"service":"vybe"}`
+
+## Isolamento
+- Banco, credenciais, domínio e logs são exclusivos do VYBE.
+- Nenhuma tabela, variável ou arquivo do MovieFlix é utilizado.

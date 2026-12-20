@@ -145,6 +145,36 @@ test('admin exige papel admin', async () => {
   assert.equal(r.status, 403);
 });
 
+test('stories separadas por ambiente e expiram em 24h', async () => {
+  let r = await api('POST', '/api/stories', { caption: 'Story adulto' }, adultToken);
+  assert.equal(r.status, 201);
+  const sid = r.data.id;
+  r = await api('GET', '/api/stories', null, adultToken);
+  assert.ok(r.data.stories.some(s => s.id === sid));
+  r = await api('GET', '/api/stories', null, teenToken);
+  assert.ok(!r.data.stories.some(s => s.id === sid));
+  r = await api('POST', `/api/stories/${sid}/view`, {}, teenToken);
+  assert.equal(r.status, 404);
+});
+
+test('premium bloqueado para teen e pagamento nao simulado', async () => {
+  let r = await api('POST', '/api/subscriptions', { plan: 'premium' }, teenToken);
+  assert.equal(r.status, 403);
+  r = await api('POST', '/api/subscriptions', { plan: 'premium' }, adultToken);
+  assert.equal(r.status, 503);
+  assert.match(r.data.error, /não configurado/i);
+});
+
+test('exportação LGPD e exclusão de conta', async () => {
+  const r = await api('GET', '/api/privacy/export', null, adult2Token);
+  assert.equal(r.status, 200);
+  assert.ok(r.data.data.profile);
+  const del = await api('DELETE', '/api/me', { password: 'password123' }, adult2Token);
+  assert.equal(del.status, 200);
+  const me = await api('GET', '/api/auth/me', null, adult2Token);
+  assert.equal(me.status, 401);
+});
+
 test('recuperação de senha invalida sessões', async () => {
   const f = await api('POST', '/api/auth/forgot-password', { email: adult.email });
   assert.equal(f.status, 200);

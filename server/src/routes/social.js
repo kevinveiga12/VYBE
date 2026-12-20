@@ -1,4 +1,5 @@
 import express from 'express';
+import bcrypt from 'bcryptjs';
 import { db } from '../db.js';
 import { authRequired, publicUser, sameEnvironment } from '../auth.js';
 
@@ -290,6 +291,92 @@ router.get('/radar', (req, res) => {
     return { ...publicUser(u), distanceKm: Math.max(km, 1) };
   }).filter(u => u.distanceKm >= 1);
   res.json({ users: out });
+});
+
+// ---------- Stories (24h, separadas por ambiente) ----------
+router.get('/stories', (req, res) => {
+  const rows = db.prepare(`
+    SELECT s.*, u.display_name, u.avatar_url,
+      (SELECT COUNT(*) FROM story_views sv WHERE sv.story_id = s.id) AS views
+    FROM stories s JOIN users u ON u.id = s.author_id
+    WHERE s.environment = ? AND u.status = 'active' AND s.expires_at > datetime('now')
+    ORDER BY s.id DESC LIMIT 50
+  `).all(req.user.environment);
+  res.json({ stories: rows });
+});
+
+router.post('/stories', (req, res) => {
+  const { mediaUrl = '', caption = '' } = req.body || {};
+  if (!mediaUrl && !caption.trim()) return res.status(400).json({ error: 'Informe mídia ou legenda' });
+  const expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  const info = db.prepare('INSERT INTO stories (author_id, environment, media_url, caption, expires_at) VALUES (?, ?, ?, ?, ?)')
+    .run(req.user.id, req.user.environment, mediaUrl, caption.trim(), expires);
+  res.status(201).json({ id: info.lastInsertRowid, expiresAt: expires });
+});
+
+router.post('/stories/:id/view', (req, res) => {
+  const s = db.prepare('SELECT * FROM stories WHERE id = ?').get(req.params.id);
+  if (!s || s.environment !== req.user.environment) return res.status(404).json({ error: 'Story não encontrado' });
+  db.prepare('INSERT OR IGNORE INTO story_views (story_id, viewer_id) VALUES (?, ?)').run(s.id, req.user.id);
+  res.json({ ok: true });
+});
+
+// ---------- Premium / assinaturas ----------
+const PLANS = {
+  free: { name: 'Gratuito', price: 0, likesPerDay: 50, features: ['Descoberta', '50 likes/dia', 'Chat após match', 'Feed e stories'] },
+  premium: { name: 'Premium', price: 29.9, likesPerDay: null, features: ['Likes ilimitados', 'Super Likes', 'Boost', 'Filtros avançados', 'Modo invisível', 'Sem anúncios'] },
+};
+
+router.get('/plans', (req, res) => {
+  res.json({ plans: PLANS, current: req.user.premium ? 'premium' : 'free' });
+});
+
+// Assinatura: registra a intenção e devolve o estado. O pagamento real depende de
+// provedor externo (Stripe/Mercado Pago) — sem provedor configurado, não ativa.
+router.post('/subscriptions', (req, res) => {
+  const { plan = 'premium' } = req.body || {};
+  if (!PLANS[plan] || plan === 'free') return res.status(400).json({ error: 'Plano inválido' });
+  if (req.user.environment === 'teen') return res.status(403).json({ error: 'Premium não está disponível no ambiente Teen' });
+  if (!process.env.PAYMENT_PROVIDER_KEY) {
+    return res.status(503).json({ error: 'Pagamento não configurado (PAYMENT_PROVIDER_KEY ausente). Nenhuma cobrança foi feita.' });
+  }
+  const info = db.prepare('INSERT INTO subscriptions (user_id, plan, status) VALUES (?, ?, ?)').run(req.user.id, plan, 'pending');
+  res.status(201).json({ id: info.lastInsertRowid, status: 'pending', checkoutRequired: true });
+});
+
+router.get('/subscriptions', (req, res) => {
+  const rows = db.prepare('SELECT * FROM subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 20').all(req.user.id);
+  res.json({ subscriptions: rows });
+});
+
+// ---------- Privacidade / LGPD ----------
+router.get('/privacy/export', (req, res) => {
+  const u = req.user;
+  const data = {
+    exportedAt: new Date().toISOString(),
+    profile: publicUser(u),
+    email: u.email,
+    phone: u.phone,
+    posts: db.prepare('SELECT id, body, media_url, created_at FROM posts WHERE author_id = ?').all(u.id),
+    messages: db.prepare('SELECT id, conversation_id, body, created_at FROM messages WHERE sender_id = ?').all(u.id),
+    likesGiven: db.prepare('SELECT to_user, kind, created_at FROM likes WHERE from_user = ?').all(u.id),
+    matches: db.prepare('SELECT user_a, user_b, created_at FROM matches WHERE user_a = ? OR user_b = ?').all(u.id, u.id),
+    groups: db.prepare('SELECT g.id, g.name FROM groups g JOIN group_members gm ON gm.group_id = g.id WHERE gm.user_id = ?').all(u.id),
+    events: db.prepare('SELECT e.id, e.title FROM events e JOIN event_attendees ea ON ea.event_id = e.id WHERE ea.user_id = ?').all(u.id),
+    notifications: db.prepare('SELECT kind, body, created_at FROM notifications WHERE user_id = ?').all(u.id),
+  };
+  res.json({ data });
+});
+
+router.delete('/me', (req, res) => {
+  const { password } = req.body || {};
+  if (req.user.password_hash) {
+    if (!password || !bcrypt.compareSync(password, req.user.password_hash)) {
+      return res.status(401).json({ error: 'Senha incorreta' });
+    }
+  }
+  db.prepare('DELETE FROM users WHERE id = ?').run(req.user.id);
+  res.json({ ok: true, deleted: true });
 });
 
 export default router;
