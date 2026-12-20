@@ -78,7 +78,7 @@ class MainActivity : AppCompatActivity() {
                 gravity = android.view.Gravity.CENTER
             }
             val progress = ProgressBar(this@MainActivity).apply {
-                indeterminate = true
+                isIndeterminate = true
             }
             val lpLogo = FrameLayout.LayoutParams(-1, -2).apply { gravity = android.view.Gravity.CENTER }
             val lpTag = FrameLayout.LayoutParams(-1, -2).apply { gravity = android.view.Gravity.CENTER; topMargin = 120 }
