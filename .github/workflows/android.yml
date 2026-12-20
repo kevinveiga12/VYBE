@@ -1,5 +1,8 @@
 name: Build VYBE APK
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main]
