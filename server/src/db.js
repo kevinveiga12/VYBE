@@ -203,6 +203,27 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   ends_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS payments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL DEFAULT 'mercadopago',
+  provider_payment_id TEXT UNIQUE,
+  plan_code TEXT NOT NULL,
+  period_code TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'BRL',
+  status TEXT NOT NULL DEFAULT 'pending',
+  status_detail TEXT,
+  external_reference TEXT,
+  qr_code TEXT,
+  qr_code_base64 TEXT,
+  expires_at TEXT,
+  approved_at TEXT,
+  applied_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS stories (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

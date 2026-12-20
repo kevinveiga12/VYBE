@@ -158,9 +158,9 @@ test('stories separadas por ambiente e expiram em 24h', async () => {
 });
 
 test('premium bloqueado para teen e pagamento nao simulado', async () => {
-  let r = await api('POST', '/api/subscriptions', { plan: 'premium' }, teenToken);
+  let r = await api('POST', '/api/payments/pix', { plan: 'premium', period: '1m' }, teenToken);
   assert.equal(r.status, 403);
-  r = await api('POST', '/api/subscriptions', { plan: 'premium' }, adultToken);
+  r = await api('POST', '/api/payments/pix', { plan: 'premium', period: '1m' }, adultToken);
   assert.equal(r.status, 503);
   assert.match(r.data.error, /não configurado/i);
 });

@@ -322,26 +322,12 @@ router.post('/stories/:id/view', (req, res) => {
 });
 
 // ---------- Premium / assinaturas ----------
-const PLANS = {
-  free: { name: 'Gratuito', price: 0, likesPerDay: 50, features: ['Descoberta', '50 likes/dia', 'Chat após match', 'Feed e stories'] },
-  premium: { name: 'Premium', price: 29.9, likesPerDay: null, features: ['Likes ilimitados', 'Super Likes', 'Boost', 'Filtros avançados', 'Modo invisível', 'Sem anúncios'] },
-};
-
-router.get('/plans', (req, res) => {
-  res.json({ plans: PLANS, current: req.user.premium ? 'premium' : 'free' });
-});
-
-// Assinatura: registra a intenção e devolve o estado. O pagamento real depende de
-// provedor externo (Stripe/Mercado Pago) — sem provedor configurado, não ativa.
+// Planos e cobrança Pix vivem em routes/payments.js (Mercado Pago, credenciais próprias do VYBE).
 router.post('/subscriptions', (req, res) => {
   const { plan = 'premium' } = req.body || {};
-  if (!PLANS[plan] || plan === 'free') return res.status(400).json({ error: 'Plano inválido' });
+  if (plan !== 'premium') return res.status(400).json({ error: 'Plano inválido' });
   if (req.user.environment === 'teen') return res.status(403).json({ error: 'Premium não está disponível no ambiente Teen' });
-  if (!process.env.PAYMENT_PROVIDER_KEY) {
-    return res.status(503).json({ error: 'Pagamento não configurado (PAYMENT_PROVIDER_KEY ausente). Nenhuma cobrança foi feita.' });
-  }
-  const info = db.prepare('INSERT INTO subscriptions (user_id, plan, status) VALUES (?, ?, ?)').run(req.user.id, plan, 'pending');
-  res.status(201).json({ id: info.lastInsertRowid, status: 'pending', checkoutRequired: true });
+  return res.status(410).json({ error: 'Use POST /api/payments/pix para gerar a cobrança Pix do Premium.' });
 });
 
 router.get('/subscriptions', (req, res) => {

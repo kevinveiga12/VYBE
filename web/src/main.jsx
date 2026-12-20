@@ -398,11 +398,29 @@ function Profile({ user, setUser, toast, onLogout }) {
 
 function PremiumCard({ user, toast }) {
   const [plans, setPlans] = useState(null);
+  const [period, setPeriod] = useState('1m');
+  const [charge, setCharge] = useState(null);
+  const [busy, setBusy] = useState(false);
   useEffect(() => { api('/plans').then(d => setPlans(d)).catch(e => toast(e.message)); }, []);
   if (!plans) return null;
+  const periods = plans.plans.premium.periods || [];
+  const selected = periods.find(p => p.code === period);
   const subscribe = async () => {
-    try { await api('/subscriptions', { method: 'POST', body: { plan: 'premium' } }); toast('Assinatura registrada'); }
-    catch (e) { toast(e.message); }
+    setBusy(true);
+    try {
+      const d = await api('/payments/pix', { method: 'POST', body: { plan: 'premium', period } });
+      setCharge(d);
+      toast('Cobrança Pix gerada');
+    } catch (e) { toast(e.message); }
+    setBusy(false);
+  };
+  const check = async () => {
+    if (!charge) return;
+    try {
+      const d = await api(`/payments/${charge.paymentId}`);
+      if (d.premium) { toast('Premium ativado!'); setCharge(null); }
+      else toast('Pagamento ainda pendente');
+    } catch (e) { toast(e.message); }
   };
   return (
     <div className="card">
@@ -413,7 +431,32 @@ function PremiumCard({ user, toast }) {
       ) : (
         <>
           <div className="chips">{plans.plans.premium.features.map((f, i) => <span className="chip" key={i}>{f}</span>)}</div>
-          {plans.current !== 'premium' && <button className="btn small" style={{ marginTop: 10 }} onClick={subscribe}>Assinar Premium</button>}
+          {plans.current !== 'premium' && (
+            <>
+              <div className="chips" style={{ marginTop: 10 }}>
+                {periods.map(p => (
+                  <button key={p.code} className={`chip ${period === p.code ? 'active' : ''}`} style={{ cursor: 'pointer', border: period === p.code ? '1px solid #7C5CFF' : undefined }} onClick={() => setPeriod(p.code)}>
+                    {p.label} · R$ {(p.priceCents / 100).toFixed(2).replace('.', ',')}
+                  </button>
+                ))}
+              </div>
+              <button className="btn small" style={{ marginTop: 10 }} disabled={busy} onClick={subscribe}>
+                {busy ? 'Gerando Pix…' : `Pagar com Pix${selected ? ' · R$ ' + (selected.priceCents / 100).toFixed(2).replace('.', ',') : ''}`}
+              </button>
+              {charge && (
+                <div style={{ marginTop: 12 }}>
+                  {charge.qrCodeBase64 && <img src={`data:image/png;base64,${charge.qrCodeBase64}`} alt="QR Code Pix" style={{ width: 180, height: 180, background: '#fff', borderRadius: 8 }} />}
+                  {charge.qrCode && (
+                    <div className="field" style={{ marginTop: 8 }}>
+                      <label>Pix copia e cola</label>
+                      <textarea rows={3} readOnly value={charge.qrCode} onFocus={e => e.target.select()} />
+                    </div>
+                  )}
+                  <button className="btn ghost small" style={{ marginTop: 8 }} onClick={check}>Já paguei — verificar</button>
+                </div>
+              )}
+            </>
+          )}
         </>
       )}
     </div>

@@ -7,6 +7,7 @@ import { db } from './db.js';
 import authRoutes from './routes/auth.js';
 import socialRoutes from './routes/social.js';
 import adminRoutes from './routes/admin.js';
+import paymentRoutes from './routes/payments.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -38,9 +39,10 @@ app.use('/api/auth', (req, res, next) => {
   next();
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, service: 'vybe', version: '1.0.0' }));
+app.get('/api/health', (req, res) => res.json({ ok: true, service: 'vybe', version: '1.2.0' }));
 
 app.use('/api/auth', authRoutes);
+app.use('/api', paymentRoutes);
 app.use('/api', socialRoutes);
 app.use('/api/admin', adminRoutes);
 
