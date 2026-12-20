@@ -27,3 +27,14 @@
 ## Isolamento
 - Banco, credenciais, domínio e logs são exclusivos do VYBE.
 - Nenhuma tabela, variável ou arquivo do MovieFlix é utilizado.
+
+## Infraestrutura compartilhada (1.3.1)
+- A Velixir (plano Free) permite **1 app**; o MovieFlix ocupa esse slot. Não é
+  possível criar um segundo app nem clonar o MovieFlix sem adicionar cartão.
+- O MovieFlix não tem volume nem banco local (usa Supabase), então não há
+  SQLite/volume compartilhável com segurança.
+- O VYBE pode rodar em um subcaminho isolado com `VYBE_BASE_PATH=/vybe`
+  (ex.: `https://host/vybe/api/health`). Vazio = raiz, como antes.
+- Para montar dentro de outro app Express (somente com autorização do
+  proprietário do host): `import { mountVybe } from './vybe/server/src/mount.js'; mountVybe(app, '/vybe');`
+- O VYBE mantém banco, variáveis `VYBE_*`, autenticação e rotas próprios.
