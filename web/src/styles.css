@@ -114,3 +114,8 @@ a { color: var(--accent); text-decoration: none; }
 .stories-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
 .story-pill { display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--bg-2); border: 1px solid var(--border); border-radius: 14px; padding: 8px 10px; color: var(--text); font-size: 11px; cursor: pointer; min-width: 78px; }
 .story-pill span { max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Logo oficial VYBE */
+.auth-logo-img { width: 132px; height: 132px; object-fit: contain; border-radius: 28px; display: block; margin: 0 auto 10px; }
+.brand-logo { width: 34px; height: 34px; object-fit: contain; border-radius: 9px; }
+.loading-logo { width: 96px; height: 96px; object-fit: contain; border-radius: 22px; margin-bottom: 12px; }

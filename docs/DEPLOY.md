@@ -2,7 +2,7 @@
 
 ## Requisitos
 - Node.js 20+
-- Volume persistente para o SQLite (`VYBE_DB_PATH`, ex.: `/data/vybe.db`)
+- Volume persistente para o SQLite (`VYBE_DB_PATH`, ex.: `/data/vybe.db`) e para os APKs (`VYBE_APK_DIR`, ex.: `/data/apk`)
 
 ## Variáveis de ambiente (próprias do VYBE — nunca compartilhar com o MovieFlix)
 | Variável | Obrigatória | Descrição |
@@ -16,6 +16,7 @@
 | `GOOGLE_CLIENT_ID` | opcional | Login Google |
 | `SMS_PROVIDER_URL` | opcional | Envio real de SMS |
 | `PAYMENT_PROVIDER_KEY` | opcional | Pagamento Premium |
+| `VYBE_APK_DIR` | opcional | Diretório persistente dos APKs (padrão: `<dir do banco>/apk`) |
 
 ## Passos
 1. `cd server && npm ci --omit=dev`

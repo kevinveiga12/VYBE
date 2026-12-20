@@ -80,7 +80,7 @@ function AuthScreen({ onAuth }) {
   return (
     <div className="auth-wrap">
       <div className="auth-logo">
-        <div className="big">VYBE</div>
+        <img src="/logo.png" alt="VYBE" className="auth-logo-img" />
         <p>Connect Your World</p>
       </div>
       {!forgot && (
@@ -491,6 +491,119 @@ function PrivacyCard({ toast, onLogout }) {
   );
 }
 
+
+// ---------------- Admin: Aplicativo Android ----------------
+function AdminAndroid({ toast }) {
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState({ version: '', versionCode: '', notes: '', status: 'testing' });
+  const [file, setFile] = useState(null);
+
+  const load = useCallback(async () => {
+    try { setData(await api('/admin/android')); }
+    catch (e) { toast(e.message); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const upload = async (e) => {
+    e.preventDefault();
+    if (!file) { toast('Selecione um arquivo .apk'); return; }
+    if (!form.version.trim()) { toast('Informe a versão'); return; }
+    setBusy(true);
+    try {
+      const qs = new URLSearchParams({ version: form.version.trim(), status: form.status, notes: form.notes || '' });
+      if (form.versionCode) qs.set('versionCode', form.versionCode);
+      const r = await fetch(`${API}/admin/android?${qs.toString()}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/octet-stream', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+        body: file,
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Falha no envio');
+      toast('APK publicado');
+      setForm({ version: '', versionCode: '', notes: '', status: 'testing' });
+      setFile(null);
+      load();
+    } catch (err) { toast(err.message); }
+    setBusy(false);
+  };
+
+  const download = async (id) => {
+    try {
+      const r = await fetch(`${API}/admin/android/download${id ? `?id=${id}` : ''}`, {
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+      });
+      if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || 'Falha no download'); }
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `vybe-${data?.current?.versionName || 'app'}.apk`; a.click();
+      URL.revokeObjectURL(url);
+      toast('Download iniciado');
+    } catch (err) { toast(err.message); }
+  };
+
+  const setStatus = async (id, status) => {
+    try { await api(`/admin/android/${id}`, { method: 'PATCH', body: { status } }); load(); toast('Status atualizado'); }
+    catch (e) { toast(e.message); }
+  };
+
+  const cur = data?.current;
+  const fmtSize = (b) => b ? `${(b / 1024 / 1024).toFixed(2)} MB` : '—';
+  const fmtDate = (d) => d ? new Date(d + 'Z').toLocaleString('pt-BR') : '—';
+
+  return (
+    <div>
+      <div className="section-title" style={{ marginTop: 0 }}>Aplicativo Android</div>
+      <div className="card">
+        {cur ? (
+          <>
+            <div className="row between"><strong>Versão {cur.versionName}</strong><span className={`badge ${cur.status === 'published' ? 'premium' : ''}`}>{cur.status === 'published' ? 'PUBLICADA' : cur.status === 'testing' ? 'EM TESTE' : 'ARQUIVADA'}</span></div>
+            <div className="muted" style={{ marginTop: 6 }}>Atualizado em {fmtDate(cur.createdAt)} · {fmtSize(cur.sizeBytes)}</div>
+            {cur.versionCode && <div className="muted">versionCode {cur.versionCode}</div>}
+            {cur.notes && <p style={{ margin: '8px 0 0', fontSize: 14 }}>{cur.notes}</p>}
+            <div className="muted" style={{ fontSize: 11, wordBreak: 'break-all', marginTop: 6 }}>SHA-256: {cur.sha256}</div>
+            <button className="btn small" style={{ marginTop: 10 }} onClick={() => download(cur.id)}>Baixar APK</button>
+          </>
+        ) : (
+          <div className="muted">Nenhum APK disponível ainda. Envie um arquivo abaixo.</div>
+        )}
+      </div>
+
+      <form className="card" onSubmit={upload}>
+        <div className="section-title" style={{ marginTop: 0 }}>Publicar nova versão</div>
+        <div className="field"><label>Versão</label><input value={form.version} onChange={e => setForm({ ...form, version: e.target.value })} placeholder="1.3.0" required /></div>
+        <div className="field"><label>versionCode</label><input type="number" value={form.versionCode} onChange={e => setForm({ ...form, versionCode: e.target.value })} placeholder="3" /></div>
+        <div className="field"><label>Notas</label><textarea rows={2} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} /></div>
+        <div className="field"><label>Status</label>
+          <select value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
+            <option value="testing">Em teste</option>
+            <option value="published">Publicada</option>
+          </select>
+        </div>
+        <div className="field"><label>Arquivo APK</label><input type="file" accept=".apk,application/vnd.android.package-archive" onChange={e => setFile(e.target.files?.[0] || null)} /></div>
+        <button className="btn small" disabled={busy}>{busy ? 'Enviando…' : 'Enviar APK'}</button>
+      </form>
+
+      {data?.releases?.length > 0 && (
+        <div className="card">
+          <div className="section-title" style={{ marginTop: 0 }}>Histórico</div>
+          {data.releases.map(r => (
+            <div className="list-item" key={r.id}>
+              <div className="grow">
+                <strong>{r.versionName}</strong>
+                <div className="muted">{fmtDate(r.createdAt)} · {fmtSize(r.sizeBytes)} · {r.status}</div>
+              </div>
+              <button className="btn ghost small" onClick={() => download(r.id)}>Baixar</button>
+              {r.status !== 'published' && <button className="btn ghost small" onClick={() => setStatus(r.id, 'published')}>Publicar</button>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---------------- App ----------------
 function App() {
   const [user, setUser] = useState(null);
@@ -517,7 +630,7 @@ function App() {
     token = ''; localStorage.removeItem('vybe_token'); setUser(null);
   };
 
-  if (loading) return <div className="app-shell"><div className="empty">Carregando…</div></div>;
+  if (loading) return <div className="app-shell"><div className="empty"><img src="/logo.png" alt="VYBE" className="loading-logo" /><div>Carregando…</div></div></div>;
   if (!user) return <div className="app-shell"><AuthScreen onAuth={setUser} /></div>;
 
   const tabs = [
@@ -526,6 +639,7 @@ function App() {
     { id: 'matches', label: 'Matches', icon: 'chat' },
     { id: 'feed', label: 'Feed', icon: 'groups' },
     { id: 'profile', label: 'Perfil', icon: 'profile' },
+    ...(user.role === 'admin' ? [{ id: 'admin', label: 'Admin', icon: 'groups' }] : []),
   ];
 
   return (
@@ -533,7 +647,7 @@ function App() {
       <Toast msg={toastMsg} />
       <header className="topbar">
         <div className="brand">
-          <div className="brand-mark">V</div>
+          <img src="/logo-192.png" alt="VYBE" className="brand-logo" />
           <div>VYBE<small>Connect Your World</small></div>
         </div>
         <button className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
@@ -570,6 +684,7 @@ function App() {
         {!chatWith && tab === 'matches' && <Matches toast={toast} onOpenChat={setChatWith} />}
         {!chatWith && tab === 'feed' && <Feed user={user} toast={toast} />}
         {!chatWith && tab === 'profile' && <Profile user={user} setUser={setUser} toast={toast} onLogout={logout} />}
+        {!chatWith && tab === 'admin' && user.role === 'admin' && <AdminAndroid toast={toast} />}
       </main>
       {!chatWith && (
         <nav className="bottom-nav">

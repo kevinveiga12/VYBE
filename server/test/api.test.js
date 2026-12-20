@@ -183,3 +183,65 @@ test('recuperação de senha invalida sessões', async () => {
   const me = await api('GET', '/api/auth/me', null, adultToken);
   assert.equal(me.status, 401);
 });
+
+// ---------------- Admin: Aplicativo Android ----------------
+let adminToken;
+test('admin: promove usuário e acessa painel', async () => {
+  process.env.VYBE_ADMIN_BOOTSTRAP_TOKEN = 'boot-test';
+  process.env.VYBE_ADMIN_EMAIL = adult.email;
+  const r = await api('POST', '/api/bootstrap/admin', null, null);
+  // sem header -> 403
+  assert.equal(r.status, 403);
+  const r2 = await fetch(base + '/api/bootstrap/admin', { method: 'POST', headers: { 'x-bootstrap-token': 'boot-test' } });
+  assert.equal(r2.status, 200);
+  const login = await api('POST', '/api/auth/login', { email: adult.email, password: 'newpassword123' });
+  adminToken = login.data.token;
+  const stats = await api('GET', '/api/admin/stats', null, adminToken);
+  assert.equal(stats.status, 200);
+});
+
+test('admin android: não-admin recebe 403', async () => {
+  const r = await api('GET', '/api/admin/android', null, teenToken);
+  assert.equal(r.status, 403);
+});
+
+test('admin android: sem release retorna 404 no download', async () => {
+  const r = await api('GET', '/api/admin/android/download', null, adminToken);
+  assert.equal(r.status, 404);
+});
+
+test('admin android: upload, listagem e download com bytes iguais', async () => {
+  const fakeApk = Buffer.concat([Buffer.from('PK\x03\x04', 'latin1'), Buffer.from('conteudo-de-teste-vybe')]);
+  const up = await fetch(base + '/api/admin/android?version=1.3.0&versionCode=3&status=published&notes=teste', {
+    method: 'POST',
+    headers: { 'content-type': 'application/octet-stream', authorization: `Bearer ${adminToken}` },
+    body: fakeApk,
+  });
+  assert.equal(up.status, 201);
+  const upData = await up.json();
+  assert.equal(upData.release.versionName, '1.3.0');
+  assert.equal(upData.release.status, 'published');
+  assert.equal(upData.release.sizeBytes, fakeApk.length);
+
+  const list = await api('GET', '/api/admin/android', null, adminToken);
+  assert.equal(list.status, 200);
+  assert.equal(list.data.current.versionName, '1.3.0');
+
+  const dl = await fetch(base + '/api/admin/android/download', { headers: { authorization: `Bearer ${adminToken}` } });
+  assert.equal(dl.status, 200);
+  const bytes = Buffer.from(await dl.arrayBuffer());
+  assert.deepEqual(bytes, fakeApk);
+  assert.equal(dl.headers.get('x-vybe-sha256'), upData.release.sha256);
+
+  const dlNoAuth = await fetch(base + '/api/admin/android/download');
+  assert.equal(dlNoAuth.status, 401);
+});
+
+test('admin android: rejeita arquivo que não é APK', async () => {
+  const r = await fetch(base + '/api/admin/android?version=9.9.9', {
+    method: 'POST',
+    headers: { 'content-type': 'application/octet-stream', authorization: `Bearer ${adminToken}` },
+    body: Buffer.from('nao-e-apk'),
+  });
+  assert.equal(r.status, 400);
+});

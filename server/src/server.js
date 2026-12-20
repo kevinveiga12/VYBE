@@ -39,12 +39,7 @@ app.use('/api/auth', (req, res, next) => {
   next();
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true, service: 'vybe', version: '1.2.0' }));
-
-app.use('/api/auth', authRoutes);
-app.use('/api', paymentRoutes);
-app.use('/api', socialRoutes);
-app.use('/api/admin', adminRoutes);
+app.get('/api/health', (req, res) => res.json({ ok: true, service: 'vybe', version: '1.3.0' }));
 
 // Bootstrap do administrador principal: só funciona com VYBE_ADMIN_BOOTSTRAP_TOKEN definido
 app.post('/api/bootstrap/admin', (req, res) => {
@@ -57,6 +52,11 @@ app.post('/api/bootstrap/admin', (req, res) => {
   db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(user.id);
   res.json({ ok: true, userId: user.id });
 });
+
+app.use('/api/auth', authRoutes);
+app.use('/api', paymentRoutes);
+app.use('/api', socialRoutes);
+app.use('/api/admin', adminRoutes);
 
 // Servir o frontend buildado (web/dist) quando existir
 const dist = path.join(__dirname, '..', '..', 'web', 'dist');

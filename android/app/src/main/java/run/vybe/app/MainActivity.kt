@@ -65,11 +65,9 @@ class MainActivity : AppCompatActivity() {
         // Splash screen
         splash = FrameLayout(this).apply {
             setBackgroundColor(Color.parseColor("#0B0B12"))
-            val logo = TextView(this@MainActivity).apply {
-                text = "VYBE"
-                textSize = 44f
-                setTextColor(Color.parseColor("#7C5CFF"))
-                gravity = android.view.Gravity.CENTER
+            val logo = android.widget.ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.splash_logo)
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             }
             val tagline = TextView(this@MainActivity).apply {
                 text = "Connect Your World"
@@ -80,9 +78,9 @@ class MainActivity : AppCompatActivity() {
             val progress = ProgressBar(this@MainActivity).apply {
                 isIndeterminate = true
             }
-            val lpLogo = FrameLayout.LayoutParams(-1, -2).apply { gravity = android.view.Gravity.CENTER }
-            val lpTag = FrameLayout.LayoutParams(-1, -2).apply { gravity = android.view.Gravity.CENTER; topMargin = 120 }
-            val lpProg = FrameLayout.LayoutParams(120, 120).apply { gravity = android.view.Gravity.CENTER; topMargin = 320 }
+            val lpLogo = FrameLayout.LayoutParams(220, 220).apply { gravity = android.view.Gravity.CENTER }
+            val lpTag = FrameLayout.LayoutParams(-1, -2).apply { gravity = android.view.Gravity.CENTER; topMargin = 300 }
+            val lpProg = FrameLayout.LayoutParams(120, 120).apply { gravity = android.view.Gravity.CENTER; topMargin = 420 }
             addView(logo, lpLogo)
             addView(tagline, lpTag)
             addView(progress, lpProg)

@@ -241,6 +241,19 @@ CREATE TABLE IF NOT EXISTS story_views (
   PRIMARY KEY (story_id, viewer_id)
 );
 
+CREATE TABLE IF NOT EXISTS app_releases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  version_name TEXT NOT NULL,
+  version_code INTEGER,
+  status TEXT NOT NULL DEFAULT 'testing' CHECK (status IN ('testing','published','archived')),
+  notes TEXT DEFAULT '',
+  filename TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  sha256 TEXT NOT NULL,
+  uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_users_env ON users(environment, status);
 CREATE INDEX IF NOT EXISTS idx_stories_env ON stories(environment, expires_at);
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, created_at);
